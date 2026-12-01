@@ -508,7 +508,7 @@ def extract_image_url(item):
     
     if url:
         # 楽天のサムネイル縮小パラメータ（?_ex=128x128等）を高解像度700x700に昇格
-        url = re.sub(r'\?_ex=[0-9]+x[0-9]+', '?_ex=700x700', url)
+        url = re.sub(r'\?_ex=[0-9]+x[0-9]+', '?_ex=800x800', url)
     return url
 
 
