@@ -782,6 +782,32 @@ def call_llm(prompt, system_message, temperature=0.7, max_tokens=8192):
             except Exception as e:
                 print(f"Groq API ({model_name}) exception: {e}")
 
+    # GitHub Models API フォールバック
+    gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if gh_token:
+        for model_name in ["openai/gpt-4o-mini", "openai/gpt-4.1-mini", "openai/gpt-4o"]:
+            try:
+                headers = {"Authorization": f"Bearer {gh_token}", "Content-Type": "application/json"}
+                payload = {
+                    "model": model_name,
+                    "messages": [
+                        {"role": "system", "content": system_message},
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": temperature,
+                    "max_tokens": min(max_tokens, 4096)
+                }
+                res = requests.post("https://models.github.ai/inference/chat/completions", headers=headers, json=payload, timeout=45)
+                if res.status_code == 200:
+                    text = res.json()["choices"][0]["message"]["content"].strip()
+                    if len(text) > 50:
+                        print(f"Generated successfully with GitHub Models: {model_name}")
+                        return text
+                else:
+                    print(f"GitHub Models ({model_name}) error {res.status_code}: {res.text[:120]}")
+            except Exception as e:
+                print(f"GitHub Models ({model_name}) exception: {e}")
+
     return None
 
 
@@ -1402,6 +1428,11 @@ def post_to_blogger(title, content):
                 page.goto(posts_url, wait_until="networkidle", timeout=35000)
                 time.sleep(3.0)
 
+                # ログインセッション切れの早期検知（/about や Googleログイン画面へのリダイレクト）
+                cur_url = page.url.lower()
+                if "/about" in cur_url or "accounts.google.com" in cur_url or "servicelogin" in cur_url:
+                    raise RuntimeError(f"BLOGGER_SESSION_EXPIRED: Redirected to '{page.url}'. Please refresh BLOGGER_SESSION_B64.")
+
                 # 開いているドロップダウンやオーバーレイメニューを確実に閉じる
                 page.keyboard.press("Escape")
                 time.sleep(0.5)
@@ -1814,9 +1845,9 @@ def generate_room_comment_with_llm(item):
                 print(f"OpenRouter ({model_name}) error: {e}")
 
     # 4. GitHub Models API（GH_TOKENがPATの場合のみ）
-    gh_token = os.environ.get("GH_TOKEN")
-    if gh_token and not gh_token.startswith("ghs_"):
-        for model_name in ["gpt-4o-mini", "gpt-4o", "Meta-Llama-3.1-8B-Instruct"]:
+    gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if gh_token:
+        for model_name in ["openai/gpt-4o-mini", "openai/gpt-4.1-mini", "openai/gpt-4o"]:
             try:
                 headers = {"Authorization": f"Bearer {gh_token}", "Content-Type": "application/json"}
                 payload = {
@@ -1825,7 +1856,7 @@ def generate_room_comment_with_llm(item):
                     "temperature": 0.8,
                     "max_tokens": 600
                 }
-                res = requests.post("https://models.inference.ai.azure.com/chat/completions", headers=headers, json=payload, timeout=25)
+                res = requests.post("https://models.github.ai/inference/chat/completions", headers=headers, json=payload, timeout=25)
                 if res.status_code == 200:
                     text = clean_text(res.json()["choices"][0]["message"]["content"])
                     if len(text) > 30:
