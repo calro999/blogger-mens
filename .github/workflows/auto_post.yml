@@ -2,9 +2,9 @@ name: Auto Post to Mens Cosmetics Blogger
 
 on:
   schedule:
-    # 日本時間 (JST) 0:00〜12:00（UTC 15:00〜03:00）に毎時2回 (0分, 30分) 計24回実行
-    # 1日20〜23記事以上を確実に投稿
-    - cron: '0,30 15-23,0-2 * * *'
+    # 日本時間 (JST) 0:00〜12:00（UTC 15:00〜03:00）に毎時2回 (12分, 42分) 計24回実行
+    # 他ジョブとのAPIレート制限(429)競合を避けるため0分・30分から分散
+    - cron: '12,42 15-23,0-2 * * *'
   workflow_dispatch:
   repository_dispatch:
 
@@ -48,6 +48,9 @@ jobs:
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD || 'ebeq-ainb-o63m-tfwc' }}
           TIGYU_BLOG_URL: ${{ secrets.TIGYU_BLOG_URL || 'https://tigyu-mens.vercel.app/' }}
         run: |
+          JITTER=$((RANDOM % 25 + 5))
+          echo "Waiting ${JITTER}s jitter before starting to avoid API rate limit collision..."
+          sleep $JITTER
           MAX_RETRIES=3
           COUNT=0
           until [ "$COUNT" -ge "$MAX_RETRIES" ]
@@ -56,8 +59,8 @@ jobs:
             python mens_blogger.py && break
             COUNT=$((COUNT + 1))
             if [ "$COUNT" -lt "$MAX_RETRIES" ]; then
-              echo "[WARN] Run failed. Waiting 30 seconds before retry..."
-              sleep 30
+              echo "[WARN] Run failed (likely API 429 rate limit). Waiting 60 seconds before retry..."
+              sleep 60
             fi
           done
           if [ "$COUNT" -ge "$MAX_RETRIES" ]; then

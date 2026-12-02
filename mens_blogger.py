@@ -751,6 +751,8 @@ def call_llm(prompt, system_message, temperature=0.7, max_tokens=8192):
                             return text
                 else:
                     print(f"Gemini API ({model_name}) error {res.status_code}: {res.text[:120]}")
+                    if res.status_code == 429:
+                        time.sleep(4)
             except Exception as e:
                 print(f"Gemini API ({model_name}) exception: {e}")
 
@@ -1111,7 +1113,7 @@ def generate_curated_mens_article(theme_obj, items):
                 break
 
     if not parsed:
-        print("[FALLBACK] LLM generation unavailable or duplicated. Generating fully customized independent article.")
+        raise RuntimeError("Critical: All LLM attempts failed or returned incomplete output. Aborting post to prevent low-quality fallback and trigger workflow retry.")
         main_item = items[0]
         main_product = main_item.get("product") or main_item.get("cleanName", "厳選ギア")
         lead_brand = main_item.get("brand") or "注目"
