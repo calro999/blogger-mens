@@ -481,9 +481,12 @@ def run_mens_engagement_cycle(client):
 
     print(f"[ENGAGE-SUMMARY] Engagement finished: {likes_done} likes, {follows_done} follows.")
 
-def post_article_to_bluesky(article):
+def post_article_to_bluesky(article=None):
+    """
+    ポスト投稿は完全に終了し、いいね・フォローのエンゲージメントのみを実行する。
+    """
     if not BLUESKY_APP_PASSWORD:
-        print("[WARN] BLUESKY_APP_PASSWORD is not set. Skipping Bluesky post.")
+        print("[WARN] BLUESKY_APP_PASSWORD is not set. Skipping Bluesky engagement.")
         return False
 
     client = Client()
@@ -494,74 +497,18 @@ def post_article_to_bluesky(article):
         print(f"[ERROR] Failed to login to Bluesky: {e}")
         return False
 
-    comps = article.get("comparisonTable", [])
-    rep_item = comps[0] if comps else {"name": article.get("title", ""), "price": "", "affiliateUrl": "https://item.rakuten.co.jp/"}
-    site_article_url = f"{DEFAULT_BLOG_URL.rstrip('/')}/posts/{article['slug']}"
-    affiliate_url = rep_item.get("affiliateUrl") or "https://item.rakuten.co.jp/"
-    clean_name = rep_item.get("name", "おすすめアイテム")
-
-    print(f"[SELECT] Picked featured item for Bluesky: {clean_name}")
-
-    post_text = generate_tigyu_post_text(article, rep_item)
-    tb = build_bluesky_post_payload(post_text, site_article_url, affiliate_url, clean_name)
-
-    # アイテム画像を高画質化・最適化して取得
-    img_url = rep_item.get("imageUrl") or article.get("heroImage")
-    image_bytes = fetch_item_image_bytes(img_url)
-
     try:
-        if image_bytes:
-            print("[BLUESKY] Uploading high-res image to Bluesky...")
-            response = client.send_image(
-                text=tb,
-                image=image_bytes,
-                image_alt=f"{clean_name} - チー牛ラボ劇的垢抜けアイテム"
-            )
-            print(f"[SUCCESS] Posted with image to Bluesky! URI: {response.uri}")
-        else:
-            response = client.send_post(text=tb)
-            print(f"[SUCCESS] Posted text only to Bluesky! URI: {response.uri}")
-
-        record_posted_history(article["slug"])
-        record_text_history(post_text)
-
-        # エンゲージメント自動サイクル（いいね4〜7件、フォロー1〜2件）
-        time.sleep(random.uniform(2.5, 5.0))
+        # エンゲージメント自動サイクル（いいね4〜7件、フォロー1〜2件）のみ実行
         run_mens_engagement_cycle(client)
+        print("[SUCCESS] Bluesky engagement (like & follow only) completed. Post creation is disabled.")
         return True
-
     except Exception as e:
-        print(f"[ERROR] Failed to send post to Bluesky: {e}")
+        print(f"[ERROR] Failed during Bluesky engagement: {e}")
         return False
 
 def main():
-    print(f"[{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}] Starting Bluesky post for 'チー牛ラボ'...")
-    data_file = "data/posts.json"
-    if not os.path.exists(data_file):
-        print(f"[ERROR] {data_file} not found.")
-        sys.exit(1)
-
-    with open(data_file, "r", encoding="utf-8") as f:
-        posts = json.load(f)
-
-    posted_history = load_posted_history()
-    target_post = None
-
-    for p in posts:
-        if p["slug"] not in posted_history:
-            target_post = p
-            break
-
-    if not target_post and posts:
-        target_post = posts[0]
-        print("[INFO] All posts in history. Selecting latest article for promotion.")
-
-    if not target_post:
-        print("[ERROR] No posts found to promote.")
-        sys.exit(1)
-
-    print(f"[TARGET] Article: {target_post['title']} ({target_post['slug']})")
-    success = post_article_to_bluesky(target_post)
+    print(f"[{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}] Starting Bluesky engagement (like & follow only) for 'チー牛ラボ'...")
+    success = post_article_to_bluesky()
     if not success:
         sys.exit(1)
 
