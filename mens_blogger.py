@@ -716,20 +716,20 @@ def call_llm(prompt, system_message, temperature=0.7, max_tokens=8192):
     gemini_key = os.environ.get("GEMINI_API_KEY")
     if gemini_key:
         gemini_rotation = [
-            "gemini-4-hydrogen",
-            "gemini-4-neon",
-            "gemini-4-carbon",
-            "gemini-4-argon",
+            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-flash-lite-latest",
             "gemini-3.8-flash",
             "gemini-3.7-flash",
             "gemini-3.6-flash",
             "gemini-3.5-flash",
             "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash",
             "gemini-3-flash-preview",
-            "gemini-3.1-pro-preview",
-            "gemini-flash-latest"
+            "gemini-flash-latest",
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-carbon",
+            "gemini-4-argon"
         ]
         for model_name in gemini_rotation:
             try:
